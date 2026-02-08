@@ -1,0 +1,281 @@
+# REST API Contract: Todo Application Backend
+
+## Overview
+This document defines the REST API contract for the Todo application backend, supporting the frontend functionality as specified in the feature specification. All endpoints require proper authentication using JWT tokens, except for authentication endpoints.
+
+## Base URL
+`http://localhost:8000/api/v1` (development)
+`https://api.yourdomain.com/v1` (production)
+
+## Authentication
+- All protected endpoints require a valid JWT token in the Authorization header
+- Header format: `Authorization: Bearer {jwt_token}`
+- Authentication tokens are obtained via the `/auth/login` endpoint
+
+## Common HTTP Status Codes
+
+| Code | Description |
+|------|-------------|
+| 200 | Success for GET, PUT, PATCH requests |
+| 201 | Success for POST requests (resource created) |
+| 204 | Success for DELETE requests (no content) |
+| 400 | Bad Request - malformed request or validation error |
+| 401 | Unauthorized - missing or invalid authentication |
+| 403 | Forbidden - insufficient permissions |
+| 404 | Not Found - requested resource doesn't exist |
+| 422 | Unprocessable Entity - validation error for request body |
+| 500 | Internal Server Error |
+
+## Error Response Format
+All error responses follow this structure:
+```json
+{
+  "detail": "Human-readable error message"
+}
+```
+
+---
+
+## Authentication Endpoints
+
+### POST /auth/register
+Register a new user account
+
+#### Request
+```json
+{
+  "email": "user@example.com",
+  "password": "securePassword123"
+}
+```
+
+#### Response (201)
+```json
+{
+  "access_token": "jwt_token_here",
+  "token_type": "bearer"
+}
+```
+
+#### Response (400)
+Email already registered
+
+### POST /auth/login
+Authenticate user and obtain JWT token
+
+#### Request
+```json
+{
+  "email": "user@example.com",
+  "password": "securePassword123"
+}
+```
+
+#### Response (200)
+```json
+{
+  "access_token": "jwt_token_here",
+  "token_type": "bearer"
+}
+```
+
+#### Response (401)
+Invalid credentials
+
+---
+
+## Task Management Endpoints
+
+### GET /tasks
+Retrieve all tasks for the authenticated user
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Query Parameters
+- completed: boolean (optional) - filter by completion status
+- limit: integer (optional) - max number of results (default: 50)
+- offset: integer (optional) - number of records to skip
+
+#### Response (200)
+```json
+[
+  {
+    "id": 1,
+    "title": "Complete project proposal",
+    "description": "Finish the project proposal document",
+    "is_completed": false,
+    "created_at": "2026-02-05T10:30:00Z",
+    "updated_at": "2026-02-05T10:30:00Z"
+  },
+  {
+    "id": 2,
+    "title": "Buy groceries",
+    "description": null,
+    "is_completed": true,
+    "created_at": "2026-02-05T09:15:00Z",
+    "updated_at": "2026-02-05T11:45:00Z"
+  }
+]
+```
+
+### POST /tasks
+Create a new task for the authenticated user
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Request
+```json
+{
+  "title": "New task title",
+  "description": "Optional task description"
+}
+```
+
+#### Response (201)
+```json
+{
+  "id": 3,
+  "title": "New task title",
+  "description": "Optional task description",
+  "is_completed": false,
+  "created_at": "2026-02-05T12:00:00Z",
+  "updated_at": "2026-02-05T12:00:00Z"
+}
+```
+
+#### Response (422)
+Validation error for title or other fields
+
+### GET /tasks/{task_id}
+Retrieve a specific task for the authenticated user
+
+#### Path Parameters
+- task_id: integer - The ID of the task to retrieve
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Response (200)
+```json
+{
+  "id": 1,
+  "title": "Complete project proposal",
+  "description": "Finish the project proposal document",
+  "is_completed": false,
+  "created_at": "2026-02-05T10:30:00Z",
+  "updated_at": "2026-02-05T10:30:00Z"
+}
+```
+
+#### Response (404)
+Task not found or doesn't belong to authenticated user
+
+### PUT /tasks/{task_id}
+Update an existing task for the authenticated user
+
+#### Path Parameters
+- task_id: integer - The ID of the task to update
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Request
+```json
+{
+  "title": "Updated task title",
+  "description": "Updated task description",
+  "is_completed": true
+}
+```
+
+#### Response (200)
+```json
+{
+  "id": 1,
+  "title": "Updated task title",
+  "description": "Updated task description",
+  "is_completed": true,
+  "created_at": "2026-02-05T10:30:00Z",
+  "updated_at": "2026-02-05T14:20:00Z"
+}
+```
+
+#### Response (404)
+Task not found or doesn't belong to authenticated user
+
+### PATCH /tasks/{task_id}/complete
+Toggle the completion status of a task
+
+#### Path Parameters
+- task_id: integer - The ID of the task to update
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Request
+```json
+{
+  "is_completed": true
+}
+```
+
+#### Response (200)
+```json
+{
+  "id": 1,
+  "title": "Complete project proposal",
+  "description": "Finish the project proposal document",
+  "is_completed": true,
+  "created_at": "2026-02-05T10:30:00Z",
+  "updated_at": "2026-02-05T14:25:00Z"
+}
+```
+
+#### Response (404)
+Task not found or doesn't belong to authenticated user
+
+### DELETE /tasks/{task_id}
+Delete a specific task for the authenticated user
+
+#### Path Parameters
+- task_id: integer - The ID of the task to delete
+
+#### Headers
+- Authorization: Bearer {jwt_token}
+
+#### Response (204)
+Task deleted successfully
+
+#### Response (404)
+Task not found or doesn't belong to authenticated user
+
+---
+
+## Security Considerations
+
+1. All user-specific endpoints enforce user isolation - users can only access their own tasks
+2. JWT tokens must be validated on each request to protected endpoints
+3. Passwords must be properly hashed using secure algorithms (bcrypt)
+4. Rate limiting should be implemented to prevent abuse
+5. Input validation must be performed on all request data
+6. Sensitive information must not be exposed in error messages
+
+## Testing Scenarios
+
+### Positive Test Cases
+- User can register and receive a valid JWT token
+- User can log in with valid credentials and receive a JWT token
+- User can create tasks that are properly associated with their account
+- User can retrieve only their own tasks
+- User can update only their own tasks
+- User can delete only their own tasks
+- User cannot access tasks belonging to other users
+
+### Negative Test Cases
+- Requests without authentication fail with 401 status
+- Requests with invalid JWT tokens fail with 401 status
+- Users cannot access tasks belonging to other users (404 response)
+- Invalid data results in 422 validation errors
+- Non-existent resources return 404 status
